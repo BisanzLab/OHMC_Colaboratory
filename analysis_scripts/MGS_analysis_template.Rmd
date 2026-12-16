@@ -8,8 +8,8 @@ output:
     theme: cerulean
     number_sections: true
     highlight: monochrome
-    fig_width: 7
-    fig_height: 4
+    fig_width: 11
+    fig_height: 8.5
     toc: true
     toc_float: true
 editor_options: 
@@ -26,6 +26,8 @@ knitr::opts_chunk$set(echo = TRUE, warning=FALSE, message=F)
 
 ## Purpose
 
+**A dummy variable category was created for group to aggregate the results. This will need to be adjusted appropriately later.**
+
 Information describing the experiment and the goals for analysis here.
 
 Note: This template is for simple cross sectional analyses, but contains the code for importing and processing any study design. See also the inclusion of a parallel function for linear mixed effects models for more complex study designs including repeated measures designs.
@@ -34,14 +36,15 @@ Note: This template is for simple cross sectional analyses, but contains the cod
 
 Information on how samples were prepared and sequenced here. For Example if using standard lab workflow:
 
-Genomic DNA was extracted from samples using a DNeasy 96 PowerSoil Pro QIAcube HT Kit with liquid handling performed by a Integra mini-96 1250µL multichannel and a QIAcube HTP extraction platform. Samples were quantified by spectrophotometry (Nanodrop One), and 30ng was used as the input to a 1/5th scale Illumina DNA Preparation reaction with all other paramters of library preparation according to the manufacturer's instructions. Samples were indexed with unique dual indexes based on the Illumina Tagmentation Set A-D. 1 µL of each sample was pooled for quality control by sequencing on an Illumina iSeq100 2x150 run. Samples were re-pooled to normalize sequencing depth before being run on Illumina NovaSeq X 2x150 25B lanes (Novogene USA). All liquid handling steps of library preparation, normalization, and quality control were performed using Integra mini-96s and Opentrons OT-2s with designated pre- and post-PCR units inside flow hoods (Airclean PCR workstations). 
+Genomic DNA was extracted from samples using a DNeasy 96 PowerSoil Pro QIAcube HT Kit with liquid handling performed by a Integra mini-96 1250µL multichannel and a QIAcube HTP extraction platform. Samples were quantified by spectrophotometry (Nanodrop One), and 30ng was used as the input to a 1/5th scale Illumina DNA Preparation reaction with all other paramters of library preparation according to the manufacturer's instructions. Samples were indexed with unique dual indexes based on the Illumina Tagmentation Set A-D. 1 µL of each sample was pooled for quality control by sequencing on an Illumina iSeq100 2x150 run. Samples were re-pooled to normalize sequencing depth before being run on Illumina NovaSeq X 2x150 25B lanes (Azenta). All liquid handling steps of library preparation, normalization, and quality control were performed using Integra mini-96s and Opentrons OT-2s with designated pre- and post-PCR units inside flow hoods (Airclean PCR workstations). 
 
-Samples obtained XX,XXX,XXX ± X,XXX,XXX reads (mean±sd). Negative controls obtained less than X reads. Samples were processed by first using FastP to detect and remove adapters, remove polyG runs, and perform sliding window quality filtering (Chen et al. Bioinformatics 2018). Next reads mapping to host DNA were removed using Kneaddata using provided reference assemblies (McIver Bioinformatics 2018). Sample normalization factors were determined using MicrobeCensus (Nayfach et al. Genome Biology 2015). Taxonomic abundances were determined using MetaPhlAn v4.0.6 including viruses and unclassified estimation. Gene family abundances and pathway abundances were determined using HUMAnN v3.9 against the uniref90 database (Beghini et al. eLife 2021). Taxonomic and Pathway abundances were normalized as the log2 of the reported abundance. Gene family abundances were normalized as RPKG (read per kilobase per genome equivalent as derived from MicrobeCensus). Alpha diversity metrics were determined using Vegan v2.6-10. Principal coordinates analysis was performed as implemented in Ape v5.8-1. Where relevant longitudinal data was analyzed in linear mixed effects models using log-transformed data and lmerTest v1.1-37. PerMANOVA was implemented using the adonis2 function of Vegan. All P-values were corrected with Benjamini Hochberg False Discovery Rate unless otherwise indicated.
+Samples obtained XX,XXX,XXX ± X,XXX,XXX reads (mean±sd). Negative controls obtained less than X reads. Samples were processed by first using FastP to detect and remove adapters, remove polyG runs, and perform sliding window quality filtering (Chen et al. Bioinformatics 2018). Next reads mapping to host DNA were removed using Kneaddata using provided reference assemblies (McIver Bioinformatics 2018). Sample normalization factors were determined using MicrobeCensus (Nayfach et al. Genome Biology 2015). Taxonomic abundances were determined using MetaPhlAn v4.0.6 including viruses and unclassified estimation. Gene family abundances and pathway abundances were determined using HUMAnN v4.0 against the uniref90 database (Beghini et al. eLife 2021). Taxonomic and Pathway abundances were normalized as the log2 of the reported abundance. Gene family abundances were normalized as CPM. Alpha diversity metrics were determined using Vegan v2.6-10. Principal coordinates analysis was performed as implemented in Ape v5.8-1. Where relevant longitudinal data was analyzed in linear mixed effects models using log-transformed data and lmerTest v1.1-37. PerMANOVA was implemented using the adonis2 function of Vegan. All P-values were corrected with Benjamini Hochberg False Discovery Rate unless otherwise indicated.
 
  
 ## Version/change log
 
 - 1 Aug 2025 - Version 0.1 ready for sharing
+- 14 Dec 2026 - Version 0.2 updated for Humann 4.0 file output updates. Also adjusted default gene-family normalization as new Humann 4.0 outputs CPM instead of RPK.
 
 ## Notes
 
@@ -50,9 +53,9 @@ Samples obtained XX,XXX,XXX ± X,XXX,XXX reads (mean±sd). Negative controls obt
 # User parameters
 
 ```{r}
-indir<-"/data/SequencingRuns/2025May05_MGS2/tmp_output/output" # directory with mgs pipeline output it in
-prefix<-"SLSD" #only pull samples with this sample prefix (for mixed runs). Could set to * to be any sample in this directory
-metadatafile<-"LSD_metadata.xlsx" # must have column SampleID and Group at minimum
+indir<-"/data/SequencingRuns/2026July22_MGS6/processed/Johnson1/output" # directory with mgs pipeline output it in
+prefix<-"Johnson1" #only pull samples with this sample prefix (for mixed runs). Could set to * to be any sample in this directory
+metadatafile<-"Johnson1_metadata.xlsx" # must have column SampleID and Group at minimum
 ```
 
 
@@ -77,6 +80,19 @@ dir.create("figures") # this will create a folder for figures/output that might 
 dir.create("processed_data")
 theme_set(theme_q2r()) # this will ensure that figures are stored with appropriate fonts/aesthetics
 sessionInfo()
+```
+
+
+Set default colors. Colors will be assigned in plots based on lexicographical order of categorical variables in the metadata.
+
+```{r}
+doc_palette <- c("cornflowerblue","indianred","purple4","darkorange")
+q2r_palette <- c("blue4", "olivedrab", "firebrick", "gold", "darkorchid", "steelblue2", "chartreuse1", "aquamarine", "yellow3", "coral", "grey")
+
+update_theme(
+  palette.colour.discrete = doc_palette,
+  palette.fill.discrete = doc_palette
+)
 ```
 
 ## Citation Information
@@ -306,11 +322,37 @@ list.files(paste0(indir, "/fastp/"), pattern="\\json$", full.names=TRUE) %>%
 interactive_table(QC_data)
 write_tsv(QC_data, "processed_data/QC_data.tsv")
 
+coeff_var <- function(x){sd(x, na.rm = TRUE) / mean(x, na.rm = TRUE) * 100}
+
+
 QC_data %>%
   pivot_longer(!SampleID, names_to = "Metric") %>%
   group_by(Metric) %>%
-  summarize_at("value", lst(mean,median,sd,min,max)) %>%
+  summarize_at("value", lst(mean,median,sd,coeff_var,min,max)) %>%
   interactive_table()
+```
+
+Check read depth by metadata to ensure no issues of read depth impacting primary experimental variable.
+
+```{r}
+QC_data %>%
+  pivot_longer(!SampleID, names_to = "Metric") %>%
+  mutate(SampleID=gsub("_L[0-9]","", SampleID)) %>%
+  left_join(metadata) %>%
+  group_by(Metric, Group) %>%
+  summarize_at("value", lst(mean,median,sd,coeff_var,min,max)) %>%
+  interactive_table()
+
+QC_data %>%
+  pivot_longer(!SampleID, names_to = "Metric") %>%
+  mutate(SampleID=gsub("_L[0-9]","", SampleID)) %>%
+  left_join(metadata) %>%
+  group_by(Metric) %>%
+  do(
+    wilcox.test(value~Group, data=.) %>%
+    broom::tidy()
+  ) %>%
+  knitr::kable()
 ```
 
 ## Normalizers
@@ -366,8 +408,9 @@ Taxa<-
 
 Taxa<-bind_rows(Taxa)
 
-interactive_table(Taxa)
-write_tsv(Taxa, "processed_data/TAXA_abundances.tsv")
+#interactive_table(Taxa) # too large to embed
+write_tsv(Taxa, "processed_data/TAXA_abundances.tsv.gz")
+#xfun::embed_file("processed_data/TAXA_abundances.tsv.gz")
 ```
 
 
@@ -375,36 +418,33 @@ write_tsv(Taxa, "processed_data/TAXA_abundances.tsv")
 
 ```{r}
 GeneAbundances<-
-  list.files(paste0(indir, "/humann/"), pattern="genefamilies\\.tsv$", full.names=TRUE) %>% 
+  list.files(paste0(indir, "/humann/"), pattern="_2_genefamilies\\.tsv$", full.names=TRUE) %>% 
   grep(prefix, ., value=TRUE) %>%
   lapply(function(x){ read_tsv(x) %>% 
-      mutate(SampleID=basename(x) %>% gsub("_genefamilies\\.tsv$","", .)) %>%
-      mutate(Type=if_else(grepl("\\|", `# Gene Family`), "Stratified","Unstratified")) %>%
-      dplyr::select(SampleID, GeneFamily=`# Gene Family`, Type, RPK=2)
+      mutate(SampleID=basename(x) %>% gsub("_2_genefamilies\\.tsv$","", .)) %>%
+      dplyr::select(SampleID, GeneFamily=1, CPM=2) %>%
+      mutate(Type=if_else(grepl("\\|", GeneFamily), "Stratified","Unstratified")) %>%
+      dplyr::select(SampleID, GeneFamily, Type, CPM)
   })
 
 GeneAbundances<-bind_rows(GeneAbundances)
 
-GeneAbundances<-
-  GeneAbundances %>%
-  left_join(normalizers %>% dplyr::select(SampleID, Reads, GenomeEquivalents)) %>%
-  mutate(RPKG=RPK/GenomeEquivalents, RPKM=RPK/(Reads/1e6)) %>%
-  dplyr::select(-Reads, -GenomeEquivalents)
-
 #interactive_table(GeneAbundances) # too large to embed
-write_tsv(GeneAbundances, "processed_data/GENE_abundances.tsv")
+write_tsv(GeneAbundances, "processed_data/GENE_abundances.tsv.gz")
+#xfun::embed_file("processed_data/GENE_abundances.tsv.gz") # this file is too large to embed, see processed_data directory
 ```
 
 ## Pathway Abundances
 
 ```{r}
 PathwayAbundances<-
-  list.files(paste0(indir, "/humann/"), pattern="pathabundance\\.tsv$", full.names=TRUE) %>% 
+  list.files(paste0(indir, "/humann/"), pattern="_4_pathabundance\\.tsv$", full.names=TRUE) %>% 
   grep(prefix, ., value=TRUE) %>%
   lapply(function(x){ read_tsv(x) %>% 
-      mutate(SampleID=basename(x) %>% gsub("_pathabundance\\.tsv$","", .)) %>%
-      mutate(Type=if_else(grepl("\\|", `# Pathway`), "Stratified","Unstratified")) %>%
-      dplyr::select(SampleID, Pathway=`# Pathway`, Type, Abundance=2) %>%
+      mutate(SampleID=basename(x) %>% gsub("_4_pathabundance\\.tsv$","", .)) %>%
+      dplyr::rename(Pathway=1) %>%
+      mutate(Type=if_else(grepl("\\|", Pathway), "Stratified","Unstratified")) %>%
+      dplyr::select(SampleID, Pathway, Type, Abundance=2) %>%
       filter(Pathway!="UNMAPPED" & !grepl("UNINTEGRATED", Pathway)) %>%
       group_by(Type) %>%
       mutate(Relative_Abundance=Abundance/sum(Abundance)*100) %>%
@@ -414,13 +454,27 @@ PathwayAbundances<-
 PathwayAbundances<-bind_rows(PathwayAbundances)
 
 #interactive_table(PathwayAbundances) # too large to embed
-write_tsv(PathwayAbundances, "processed_data/PATHWAY_abundances.tsv")
+write_tsv(PathwayAbundances, "processed_data/PATHWAY_abundances.tsv.gz")
 ```
 
 
 ***
   
 # Exploratory Data Analysis
+  
+***
+
+## Filtering Samples
+
+Going forward only samples which exist in the metadata will be analyzed. Samples removed from input data are listed below:
+
+```{r}
+print(paste("Removing", unique(Taxa$SampleID)[!unique(Taxa$SampleID) %in% metadata$SampleID]))
+Taxa<-Taxa %>% filter(SampleID %in% metadata$SampleID)
+GeneAbundances<-GeneAbundances %>% filter(SampleID %in% metadata$SampleID)
+PathwayAbundances<-PathwayAbundances %>% filter(SampleID %in% metadata$SampleID)
+```
+  
   
 ***
 
@@ -521,8 +575,8 @@ TaxPC$vectors %>%
 
 ggsave("figures/TAXA_brayPCoA.pdf", height=7.5, width=10, useDingbats=F)
 
-adonis2(TaxDists~Group, data=metadata[match(labels(TaxDists), metadata$SampleID),]) %>%
-  print()
+adonis2(TaxDists~Group, data=metadata[match(labels(TaxDists), metadata$SampleID),], by="terms") %>% print()
+
 ```
 
 
@@ -560,6 +614,21 @@ DiffTaxa %>%
 ggsave("figures/TAXA_volcano.pdf", height=7.5, width=10, useDingbats=F)
 ```
 
+Top 10 largest fold change species shown:
+
+```{r}
+TaxTable %>%
+  filter(Taxon %in% (DiffTaxa %>% filter(FDR<0.1) %>% top_n(12, abs(log2FC)) %>% pull(Taxon))) %>%
+  mutate(Taxon=gsub("..+\\|g__","g__", Taxon)) %>%
+  left_join(metadata) %>%
+  ggplot(aes(x=Group, y=log2Abundance, fill=Group)) +
+  geom_boxplot(outlier.alpha=0) +
+  geom_jitter(shape=21, height=0, width=0.2) +
+  facet_wrap(~Taxon, ncol=4)
+
+ggsave("figures/TAXA_topdifferential.pdf", height=7.5, width=10, useDingbats=F)
+```
+
 
 ***
 
@@ -585,7 +654,7 @@ ggsave("figures/PATHWAY_heatmap.pdf", height=7.5, width=10, useDingbats=F)
 
 ```{r}
 PathDists<-vegan::vegdist(t(Pathway_filled), method = "bray")
-PathPC<-ape::pcoa(PathDist)
+PathPC<-ape::pcoa(PathDists)
 
 PathPC$vectors %>%
   as.data.frame() %>%
@@ -599,7 +668,7 @@ PathPC$vectors %>%
 
 ggsave("figures/PATHWAY_brayPCoA.pdf", height=7.5, width=10, useDingbats=F)
 
-adonis2(PathDists~Group, data=metadata[match(labels(PathDists), metadata$SampleID),]) %>%
+adonis2(PathDists~Group, data=metadata[match(labels(PathDists), metadata$SampleID),], by="terms") %>%
   print()
 ```
 
@@ -635,8 +704,22 @@ DiffPath %>%
 ggsave("figures/PATHWAY_Volcano.pdf", height=7.5, width=10, useDingbats=F)
 ```
 
-***
 
+Top 10 largest fold change pathways shown:
+
+```{r}
+PathTable %>%
+  filter(Pathway %in% (DiffPath %>% filter(FDR<0.1) %>% top_n(12, abs(log2FC)) %>% pull(Pathway))) %>%
+  left_join(metadata) %>%
+  ggplot(aes(x=Group, y=log2Abundance, fill=Group)) +
+  geom_boxplot(outlier.alpha=0) +
+  geom_jitter(shape=21, height=0, width=0.2) +
+  facet_wrap(~Pathway, ncol=4)
+
+ggsave("figures/PATHWAY_topdifferential.pdf", height=7.5, width=10, useDingbats=F)
+```
+
+***
 
 ## GENES
 
@@ -644,11 +727,11 @@ ggsave("figures/PATHWAY_Volcano.pdf", height=7.5, width=10, useDingbats=F)
 GeneAbundances_filled<-
   GeneAbundances %>% 
   filter(Type=="Unstratified" & GeneFamily!="UNMAPPED") %>%
-  dplyr::select(SampleID, GeneFamily, RPKG) %>%
-  pivot_wider(names_from = "SampleID", values_from = "RPKG", values_fill = 0) %>%
-  pivot_longer(!GeneFamily, names_to = "SampleID", values_to="RPKG") %>%
+  dplyr::select(SampleID, GeneFamily, CPM) %>%
+  pivot_wider(names_from = "SampleID", values_from = "CPM", values_fill = 0) %>%
+  pivot_longer(!GeneFamily, names_to = "SampleID", values_to="CPM") %>%
   group_by(GeneFamily) %>%
-  mutate(log2RPKG=log2(RPKG+(2/3*(min_nonzero(RPKG))))) %>%
+  mutate(log2CPM=log2(CPM+(2/3*(min_nonzero(CPM))))) %>%
   ungroup()
 ```
 
@@ -658,15 +741,15 @@ GeneAbundances_filled<-
 ```{r}
 Gene_Shannon<-
   GeneAbundances_filled %>%
-  dplyr::select(SampleID, GeneFamily, RPKG) %>%
-  pivot_wider(names_from = SampleID, values_from = RPKG) %>%
+  dplyr::select(SampleID, GeneFamily, CPM) %>%
+  pivot_wider(names_from = SampleID, values_from = CPM) %>%
   column_to_rownames("GeneFamily") %>%
   diversity(index="shannon", MARGIN=2)
 
 Gene_Richness<-
   GeneAbundances_filled %>%
-  dplyr::select(SampleID, GeneFamily, RPKG) %>%
-  pivot_wider(names_from = SampleID, values_from = RPKG) %>%
+  dplyr::select(SampleID, GeneFamily, CPM) %>%
+  pivot_wider(names_from = SampleID, values_from = CPM) %>%
   column_to_rownames("GeneFamily") %>%
   specnumber(MARGIN=2)
 
@@ -704,8 +787,8 @@ Gene_Diversity %>%
 ```{r}
 GeneDists<-
   GeneAbundances_filled %>%
-  dplyr::select(SampleID, GeneFamily, RPKG) %>%
-  pivot_wider(names_from = SampleID, values_from = RPKG) %>%
+  dplyr::select(SampleID, GeneFamily, CPM) %>%
+  pivot_wider(names_from = SampleID, values_from = CPM) %>%
   column_to_rownames("GeneFamily") %>%
   t() %>%
   vegdist(., method="bray")
@@ -724,7 +807,7 @@ GenePC$vectors %>%
 
 ggsave("figures/GENE_brayPCoA.pdf", height=7.5, width=10, useDingbats=F)
 
-adonis2(GeneDists~Group, data=metadata[match(labels(GeneDists), metadata$SampleID),]) %>%
+adonis2(GeneDists~Group, data=metadata[match(labels(GeneDists), metadata$SampleID),], by="terms") %>%
   print()
 ```
 
@@ -732,20 +815,19 @@ adonis2(GeneDists~Group, data=metadata[match(labels(GeneDists), metadata$SampleI
 
 ```{r, eval=TRUE}
 NSamps<-length(unique(metadata$SampleID))*0.2 # 0.2 = feature must occur in at least 20% of samples to do statistical analysis
-ToFilter<-GeneAbundances_filled %>% group_by(GeneFamily) %>% summarize_at("RPKG", list(Keep=function(x) sum(x>0)>=NSamps)) %>% filter(Keep) # only test features where they occur it at least 20% of samples as will not be informative and gene-level data can be very sparse.
-
+ToFilter<-GeneAbundances_filled %>% group_by(GeneFamily) %>% summarize_at("CPM", list(Keep=function(x) sum(x>0)>=NSamps)) %>% filter(Keep) # only test features where they occur it at least 20% of samples as will not be informative and gene-level data can be very sparse.
 
 Gene_differential<-
   GeneAbundances_filled %>%
   #filter(GeneFamily %in% sample(unique(GeneFamily), 1000)) %>% # for testing on small subset
   filter(GeneFamily %in% ToFilter$GeneFamily) %>%
   left_join(metadata) %>%
-  DoParallel_ttest(., 10, "GeneFamily","Group","log2RPKG")
+  DoParallel_ttest(., 10, "GeneFamily","Group","log2CPM")
 
 #interactive_table(Gene_differential) #too large, only display significant differences
 write_tsv(Gene_differential, "processed_data/GENE_diffabundance.tsv")
 
-Gene_differential %>% filter(FDR<0.1) %>% interactive_table()
+#Gene_differential %>% filter(FDR<0.1) %>% interactive_table()
 ```
 
 Note the following code will not be executed by default as rendering the image is very intensive
@@ -759,5 +841,19 @@ Gene_differential %>%
   ggrepel::geom_text_repel(size=3) +
   scale_color_manual(values=c("indianred","grey70")) 
 
-ggsave("figures/GENE_volcano.png", height=7.5, width=10, useDingbats=F) #note this is a png due not wanting to plot hundreds of thousands of not significant points
+ggsave("figures/GENE_volcano.png", height=7.5, width=10, useDingbats=F) #note this is a png due not wanting to plot hundreds of thousands of non significant points
+```
+
+Top 10 largest fold change genes shown:
+
+```{r}
+GeneAbundances_filled %>%
+  filter(GeneFamily %in% (Gene_differential %>% filter(FDR<0.1) %>% top_n(12, abs(log2FC)) %>% pull(GeneFamily))) %>%
+  left_join(metadata) %>%
+  ggplot(aes(x=Group, y=log2CPM, fill=Group)) +
+  geom_boxplot(outlier.alpha=0) +
+  geom_jitter(shape=21, height=0, width=0.2) +
+  facet_wrap(~GeneFamily, ncol=4)
+
+ggsave("figures/GENE_topdifferential.pdf", height=7.5, width=10, useDingbats=F)
 ```
