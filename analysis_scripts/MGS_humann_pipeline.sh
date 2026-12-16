@@ -6,89 +6,121 @@
 #SBATCH --array=1-130 # the number of input files for parallel processing. This would do 130 samples from the manifest starting with the first. Note that the headerline is not counted.
 #SBATCH --output humann_pipeline.log
 #SBATCH --error humann_pipeline.err
+#SBATCH --time=48:00:00 #change as needed
 #SBATCH --partition=sla-prio
 #SBATCH --account=one_sc_default
-#SBATCH --time=48:00:00 #change as needed
 #SBATCH --mail-type=START,END,FAIL
 #SBATCH --mail-user=jpb6325@psu.edu
 
 ######################################################################################################################################################################################
-# Metagenome Pipeline v0.011 JB
+# Metagenome Pipeline v0.2 JB
 # Notes:
-# -if interactive session is needed: salloc --nodes=1 --ntasks=4 --mem=32G --time=03:00:00
-# --array=1-2 which lines of the file to go through. This would do the first two samples (note the headerline is not counted)
-# -on ROAR large files should go on the scratch directory, but will be cleared off after 30 days. It would be ideal to stage the results here but return the final files to work or home
+# This script can run on either the cehs server, or the roar cluster. If running on the cehs cluster, can remove lines 10-13 from header above
+# This is controlled from SERVER="ROAR" or SERVER="CEHS" below.
+# There are mirrored conda environments for each of the major functions, and the metaphlan/humann databases were built on CEHS before transfer to ROAR.
+######################################################################################################################################################################################
+
+######################################################################################################################################################################################
+# Notes on using ROAR
+# -on ROAR large files should go on the scratch directory, but will be cleared off after 30 days. It would be ideal to stage the temporary files and results here but return the final files to work or home
 # -Can also use account=open amd remove partition line, as SBATCH --account=open
-# - this script can also assemble; however, may required longer than 48h. Recommend to set RunMicrobeCensus, RunMetaphlan, and RunHumann to false for assembly.
+# -Databases must be resync'd to /scratch each time due to current size exceeding work directory limitations
+######################################################################################################################################################################################
+
+######################################################################################################################################################################################
+# Installation notes
+# MetaPhlAn version 4.1.1 # needed to revert from 4.2.5 (13 Jul 2026) due to compatibility issue. Also needed to pass some manual flags for compatibility from humann...
+# humann v4.0.0.alpha.1
+# fastp v1.4.0
+# kneaddata v0.12.4
+# microbecensus 1.1.1
+# databases:
+# mpa_vJan26_CHOCOPhlAnSGB_202605 # for metaphlan only
+# mpa_vOct22_CHOCOPhlAnSGB_202403 # for humann due to compatibility issues
+# chocophlan : full = http://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz
+# uniref : uniref90_ec_filtered_diamond = http://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz
+# utility_mapping : full = http://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz
 ######################################################################################################################################################################################
 
 ######################################################################################################################################################################################
 # Change log:
-# - 30 Apr 2025 - initial setup and debugging
-# - 28 July 2025 - changed handling of postqc reads, added explicit polyG removal assuming all data will be novaseq/nextseq, although this would have been occurring by default
-# - 3 Nov 2026 - had to update the default humann database (mpa_vJun23_CHOCOPhlAnSGB_202403) to (mpa_vJan26_CHOCOPhlAnSGB_202605)  
+# - 17 Nov 2026 - rebuilt from previous version with new installs for environments/databases mirrored on server and cluster.
 #
 #
 #
 #
 ######################################################################################################################################################################################
 
-#/storage/work/jpb6325/conda_roar is install location
-#created humann_30Apr2025 environment with humann, kneaddata, fastp, and metaspades. Microbecensus and MetaSpades  are in own environments due to python conflict
-
-# Load humann environment from JB's work directory. This is humann 3.9
-#humann_config --update database_folders nucleotide /storage/work/jpb6325/humann_databases/chocophlan/
-#humann_config --update database_folders protein /storage/work/jpb6325/humann_databases/uniref/
-#humann_config --update database_folders utility_mapping /storage/work/jpb6325/humann_databases/utility_mapping/
-
-source /storage/work/jpb6325/conda_roar/etc/profile.d/conda.sh
-conda activate humann_30Apr2025
-
 ######################################################################################################################################################################################
-# Tasks -> set true or false as desired
-RunFastP=true # do QC on reads
-RemoveHost=true #Note: adjust as needed below, defaulting to mouse host
-HostSpecies="mouse" # can be mouse or human which controls reference genome for removing host reads
-KeepQCReads=true # should the QC reads be kept? This might not be preferable for storage reasons, depends on application. Be sure to store the reads somewhere with sufficient storage (i.e. not home directory)
-RunMicrobeCensus=true # calculate genome equivalent calculations
-RunMetaplan=true # Should metaphlan be run? 
-RunHumann=true # Should metaphlan be run? Note: do not have this be true if humann is also running as they will be redundant
-RunMetaSpades=false # Should assembly be done?
-
-
-
-######################################################################################################################################################################################
-#Input/Putput parameters -> be sure to use absolute file paths for cluster
-OutDir="/storage/home/jpb6325/MGS2_processed/output"
-Reads="/scratch/jpb6325/reads/" # a directory containing all fastq files to be processed with no subdirectory structure. This will be the absolute path prefix for the files listed in the manfiest
-QCReads="/scratch/jpb6325/qcreads/" # this is optional
-Manifest="/storage/home/jpb6325/MGS2_processed/MGS2_processing_manifest.tsv" # a tsv file with the following columns: SampleID, Lib1_F, Lib1_R, Lib2_F, Lib2_R where F and R are the forward and reverse reads, and lib1 and lib2 are if the sample was sequenced multiple times
-
+# Samples will be loaded from a provided manifest/tsv as below
 #Example Manifest
 #SampleID	Lib1_F	Lib1_R	Lib2_F	Lib2_R
 #McReynolds1_C1_Control	C1_control_CKDN250003824-1A_22THGKLT4_L5_1.fq.gz	C1_control_CKDN250003824-1A_22THGKLT4_L5_2.fq.gz		
 #McReynolds1_C2_Control	C2_control_CKDN250003825-1A_22TGMMLT4_L4_1.fq.gz	C2_control_CKDN250003825-1A_22TGMMLT4_L4_2.fq.gz	C2_control_CKDN250003825-1A_22THGKLT4_L5_1.fq.gz	C2_control_CKDN250003825-1A_22THGKLT4_L5_2.fq.gz
 #McReynolds1_C3_Control	C3_control_CKDN250003826-1A_22THGHLT4_L3_1.fq.gz	C3_control_CKDN250003826-1A_22THGHLT4_L3_2.fq.gz	C3_control_CKDN250003826-1A_22THGKLT4_L5_1.fq.gz	C3_control_CKDN250003826-1A_22THGKLT4_L5_2.fq.gz
-
+######################################################################################################################################################################################
 
 ######################################################################################################################################################################################
-# Do not modify below this line
+# Tasks -> set true or false as desired
+SERVER="ROAR" # ROAR or CEHS
+RunFastP=true # do QC on reads
+RemoveHost=true #Note: adjust as needed below, defaulting to mouse host
+HostSpecies="mouse" # can be mouse or human which controls reference genome for removing host reads
+KeepQCReads=false # should the QC reads be kept? This might not be preferable for storage reasons, depends on application. Be sure to store the reads somewhere with sufficient storage (i.e. not home directory)
+RunMicrobeCensus=true # calculate genome equivalent calculations
+RunMetaphlan=true # Should metaphlan be run? Note: do not have this be true if humann is also running as they will be redundant
+RunHumann=true # Should humann be run? 
 
-#Set up directories and logs
-mkdir -p $OutDir
-mkdir -p $OutDir/logs
+OutDir="/storage/home/jpb6325/MGS6_processed/output"
+Reads="/scratch/jpb6325/MGS6_reads/" # a directory containing all fastq files to be processed with no subdirectory structure. This will be the absolute path prefix for the files listed in the manfiest
+QCReads="/scratch/jpb6325/MGS6_qcreads/" # this is optional
+Manifest="/storage/home/jpb6325/MGS6_processed/MGS6_manifest.tsv" # a tsv file with the following columns: SampleID, Lib1_F, Lib1_R, Lib2_F, Lib2_R where F and R are the forward and reverse reads, and lib1 and lib2 are if the sample was sequenced multiple times
+######################################################################################################################################################################################
 
-WorkDir=$(mktemp -d -p /scratch/${USER}) # putting temp working files on scratch to avoid storage overruns. The folder name is randomly generated
-JobID=$SLURM_JOB_ID
-ArrayID=$(expr $SLURM_ARRAY_TASK_ID + 1)
-Nthreads=$SLURM_NPROCS 
-MemReq=$SLURM_MEM_PER_NODE
-
+######################################################################################################################################################################################
 #Test settings for interactive node
+#salloc --nodes=1 --ntasks=4 --mem=32G --time=03:00:00
 #JobID=1
 #ArrayID=2
 #Nthreads=4
 #MemReq=32
+#conda activate humann_17nov2026
+######################################################################################################################################################################################
+
+
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!                       DO NOT EDIT CODE BELOW HERE                                !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!  
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+######################################################################################################################################################################################
+if [[ "$SERVER" == "CEHS" ]]; then
+	#These settings will mirror the SLURM variables for local runs
+    source /data/shared/conda/etc/profile.d/conda.sh
+    conda activate humann_17nov2026
+	JobID="CEHS"
+	ArrayID=1 # need to think on best way to loop these
+	Nthreads=24 
+	MemReq=256
+	DBlocation=/data/shared/databases/humann_databases
+else
+    source /storage/work/jpb6325/conda_lab/etc/profile.d/conda.sh
+    conda activate humann_17nov2026
+	JobID=$SLURM_JOB_ID
+	ArrayID=$(expr $SLURM_ARRAY_TASK_ID + 1)
+	Nthreads=$SLURM_NPROCS 
+	MemReq=$SLURM_MEM_PER_NODE
+	DBlocation=/scratch/jpb6325/humann_databases/
+	humann_config --update database_folders nucleotide ${DBlocation}/chocophlan/
+	humann_config --update database_folders protein ${DBlocation}/uniref/
+	humann_config --update database_folders utility_mapping ${DBlocation}/utility_mapping/
+fi
+
+######################################################################################################################################################################################
+# Set up directories and logs
+mkdir -p $OutDir
+mkdir -p $OutDir/logs
+WorkDir=$(mktemp -d -p /scratch/${USER}) # putting temp working files on scratch to avoid storage overruns. The folder name is randomly generated
+
 
 SampleID=$(sed "${ArrayID}q;d" ${Manifest} | cut -f 1)
 R1_L1=$(sed "${ArrayID}q;d" ${Manifest} | cut -f 2)
@@ -151,12 +183,10 @@ fi
 
 #############################################################################################################################################################################################
 # Remove Host Reads using KneadData (bowtie2)
-#Note databases are /storage/work/jpb6325/humann_databases/hosts/Homo_sapiens_hg39_T2T_Bowtie2_v0.1/bowtie2-index/ and /storage/work/jpb6325/humann_databases/hosts/mouse_C57BL_6NJ_Bowtie2_v0.1
-
 if [ "$HostSpecies" == "mouse" ]; then 
-	KNDB=/storage/work/jpb6325/humann_databases/hosts/mouse_C57BL_6NJ_Bowtie2_v0.1
+	KNDB=${DBlocation}/hostdbs/mouse
 elif [ "$HostSpecies" == "human" ]; then
-	KNDB=/storage/work/jpb6325/humann_databases/hosts/Homo_sapiens_hg39_T2T_Bowtie2_v0.1/bowtie2-index/
+	KNDB=${DBlocation}/hostdbs/human
 fi
 
 if $RemoveHost; then
@@ -176,7 +206,7 @@ if $RemoveHost; then
 		
 		pigz -p $Nthreads -c $WorkDir/hosttrim/${SampleID}_paired_1.fastq > $WorkDir/reads/${SampleID}_L${i}_R1.fastq.gz
 		pigz -p $Nthreads -c $WorkDir/hosttrim/${SampleID}_paired_2.fastq > $WorkDir/reads/${SampleID}_L${i}_R2.fastq.gz
-	 done
+	done
 	 
 fi
 
@@ -194,8 +224,8 @@ fi
 # Merge reads if needed
 if [ "$LibNumber" == "2" ]; then
 	echo $(date) Merging Reads
-	zcat $WorkDir/reads/${SampleID}_L1_R1.fastq.gz $WorkDir/reads/${SampleID}_L1_R1.fastq.gz > $WorkDir/reads/${SampleID}_R1.fastq
-	zcat $WorkDir/reads/${SampleID}_L2_R1.fastq.gz $WorkDir/reads/${SampleID}_L2_R2.fastq.gz > $WorkDir/reads/${SampleID}_R2.fastq
+	zcat $WorkDir/reads/${SampleID}_L1_R1.fastq.gz $WorkDir/reads/${SampleID}_L2_R1.fastq.gz > $WorkDir/reads/${SampleID}_R1.fastq
+	zcat $WorkDir/reads/${SampleID}_L1_R2.fastq.gz $WorkDir/reads/${SampleID}_L2_R2.fastq.gz > $WorkDir/reads/${SampleID}_R2.fastq
 
 else
 	echo $(date) Renaming Reads
@@ -216,18 +246,21 @@ if $RunMicrobeCensus; then
 fi
 
 #############################################################################################################################################################################################
-# Metaphlan v 4.0.6
-# database is stored within the conda environment #/storage/work/jpb6325/.conda/envs/humann_30Apr2025/lib/python3.7/site-packages/metaphlan/metaphlan_databases/
+# Metaphlan
 
 if $RunMetaphlan; then
 	echo $(date) Starting metaphlan
+	METAPHLAN_DB_DIR=${DBlocation}/mpa_vJan26_CHOCOPhlAnSGB_202605 
 	mkdir -p ${OutDir}/metaphlan
-	#export DEFAULT_DB_FOLDER=/storage/work/jpb6325/humann_databases/metaphlan4
-	metaphlan $WorkDir/reads/${SampleID}_humann.fastq $OutDir/metaphlan/${SampleID}.metaphlan \
-	--bowtie2out $WorkDir/${SampleID}.bowtie2.bz2 \
-	--input_type fastq \
-	--add_viruses \
+	mkdir -p $WorkDir/metaphlan_scratch
+	metaphlan $WorkDir/reads/${SampleID}_humann.fastq \
+	--output_file $OutDir/metaphlan/${SampleID}.metaphlan \
+	--bowtie2db $METAPHLAN_DB_DIR \
 	--unclassified_estimation \
+	--add_viruses \
+	--no_map \
+	--input_type fastq \
+	--offline \
 	--sample_id $SampleID \
 	--nproc $Nthreads \
 	--tmp_dir $WorkDir/metaphlan_scratch
@@ -237,53 +270,21 @@ fi
 # Humann
 if $RunHumann; then
 	echo $(date) Starting Humann
-	cat $WorkDir/reads/${SampleID}_R1.fastq $WorkDir/reads/${SampleID}_R2.fastq > $WorkDir/reads/${SampleID}_humann.fastq
+	METAPHLAN_DB_DIR=${DBlocation}/mpa_vOct22_CHOCOPhlAnSGB_202403 
 	mkdir -p $WorkDir/humann
 	humann \
 	--input $WorkDir/reads/${SampleID}_humann.fastq \
 	--output $WorkDir/humann/$SampleID \
 	--threads $Nthreads \
 	--input-format fastq \
-	--search-mode uniref90 \
 	--verbose \
+	--metaphlan-options="--bowtie2db $METAPHLAN_DB_DIR --index mpa_vOct22_CHOCOPhlAnSGB_202403 -t rel_ab_w_read_stats --offline" \
 	--output-basename $SampleID
 	
 	mkdir -p $OutDir/humann
 	cp $WorkDir/humann/${SampleID}/*tsv $OutDir/humann/
 	cp $WorkDir/humann/${SampleID}/${SampleID}_humann_temp/${SampleID}_metaphlan_bugs_list.tsv $OutDir/humann/
 	
-fi
-
-#############################################################################################################################################################################################
-# Assemble with metaspades v 4.1.0
-# needs own conda environment for python 3.8
-if $RunMetaSpades; then
-	conda activate python3.8
-	echo $(date) Starting assembly
-	mkdir -p $WorkDir/assemblytmp
-	mkdir -p $WorkDir/assemblies
-	mkdir -p $OutDir/assemblies
-	if [ "$LibNumber" == "2" ]; then
-		/storage/home/jpb6325/work/SPAdes-4.1.0-Linux/bin/spades.py --meta \
-		--threads $Nthreads \
-		--memory $MemReq \
-		--tmp-dir $WorkDir/assemblytmp \
-		--pe-1 1 $WorkDir/reads/${SampleID}_L1_R1.fastq.gz \
-		--pe-2 1 $WorkDir/reads/${SampleID}_L1_R2.fastq.gz \
-		--pe-1 2 $WorkDir/reads/${SampleID}_L2_R1.fastq.gz \
-		--pe-2 2 $WorkDir/reads/${SampleID}_L2_R1.fastq.gz \
-		-o $WorkDir/assemblies/$SampleID
-	else
-		/storage/home/jpb6325/work/SPAdes-4.1.0-Linux/bin/spades.py --meta \
-		--threads $Nthreads \
-		--memory $MemReq \
-		--tmp-dir $WorkDir/assemblytmp \
-		-1 $WorkDir/reads/${SampleID}_R1.fastq \
-		-2 $WorkDir/reads/${SampleID}_R2.fastq \
-		-o $WorkDir/assemblies/$SampleID
-	fi
-	cp $WorkDir/assemblies/${SampleID}/scaffolds.fasta $OutDir/assemblies/${SampleID}_scaffolds.fasta
-	conda deactivate
 fi
 
 #############################################################################################################################################################################################
