@@ -1,9 +1,10 @@
 # Protocol 4: Pool cleanup
 
 ## Theory
-Before sequencing, it is crucial to remove any free adapter and/or primer dimers which will cause a loss of reads during sequencing and/or resulting in enhanced barcode hoping. For more on the idea of barcode hoping, see [here](https://www.illumina.com/techniques/sequencing/ngs-library-prep/multiplexing/index-hopping.html). For the patterned flow cells, it advised to **first** do gel extraction, **then** do a magnetic capture as, particularily for low biomass samples, appreciable dimer formation may occur. Alternatively, a double bead clean up may be performed to retain higher MW fragments resulting from ITS amplicons and remove residual dimers: follow Protocol B and repeat.
+Before sequencing, it is crucial to remove any free adapter and/or primer dimers which will cause a loss of reads during sequencing and/or resulting in enhanced barcode hoping. For more on the idea of barcode hoping, see [here](https://www.illumina.com/techniques/sequencing/ngs-library-prep/multiplexing/index-hopping.html). Two protocols are proposed, with the suggestion that in most cases it is preferable to follow Protocol B (dual magnetic capture), this woudl also be preferable for runs with mixed amplicon sizes.
 
-*Note: an automated size selection method such as a pippin prep can be used as well if available*.
+## Updates
+- 17 Dec 2026: modified bead ratio to 0.8x after empirical experimentation and suggested dual cleanup
 
 ## Materials
 
@@ -37,9 +38,19 @@ Before sequencing, it is crucial to remove any free adapter and/or primer dimers
 - [ ] Save 1ul to visualize on Tapestation.
 
 ## Protocol B: Magnetic Capture
-- [ ] Mix 11ul of pooled library with 6.6µL Ampure XP beads (0.6x bead volume has been picked to remove adapter dimers and free adapter); pipet mix 20X.
-
-*Note: If performing double bead clean up start with 25ul library and 15ul Ampure beads*
+- [ ] Mix 20ul of pooled library with 16µL Ampure XP beads (0.8x bead volume has been picked to remove adapter dimers and free adapter); pipet mix 20X.
+- [ ] Incubate 10 min at room temperature
+- [ ] Capture for ~ 3 min
+- [ ] Discard supernatant
+- [ ] Add 200 ul fresh 80% ethanol, briefly mix and recapture
+- [ ] Discard ethanol
+- [ ] Add 200 ul fresh 80% ethanol, briefly mix and recapture
+- [ ] Discard ethanol
+- [ ] briefly centrigue, recapture, and use pipette to remove any ethanol at bottom of tube
+- [ ] Add 25 ul nuclease free water and pipet mix 20X
+- [ ] Capture for ~ 3 min
+- [ ] Transfer 20 ul of supernatant containing DNA to a new tube
+- [ ] Add 16ul Ampure XP Beads (0.8x bead volume)
 - [ ] Incubate 10 min at room temperature
 - [ ] Capture for ~ 3 min
 - [ ] Discard supernatant
@@ -49,9 +60,8 @@ Before sequencing, it is crucial to remove any free adapter and/or primer dimers
 - [ ] Discard ethanol
 - [ ] briefly centrigue, recapture, and use pipette to remove any ethanol at bottom of tube
 - [ ] Airdry beads for ~ 5 min at room temperature until no visible ethanol remains
-- [ ] Add 30 ul nuclease free water and pipet mix 20X
+- [ ] Add 25 ul nuclease free water and pipet mix 20X
 - [ ] Incubate for 2 min at room temperature
 - [ ] Capture beads
-- [ ] Transfer 25ul supernatant to fresh tube
-*Note: For double bead clean up, add 15ul Ampure beads to the 25ul recovered supernatant and repeat above. Follow with quantification of final library.*
-- [ ] Quantify using Qubit, Tapestation, and qPCR.
+- [ ] Transfer 250l supernatant to fresh tube
+- [ ] Quantify using Qubit, Tapestation, and qPCR (optional).
